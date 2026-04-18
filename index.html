@@ -213,6 +213,7 @@
     let gameOver = false;
     let xWins = 0;
     let oWins = 0;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
     function cellLabel(index, value) {
       const n = index + 1;
@@ -237,6 +238,53 @@
     function renderScores() {
       xScoreEl.textContent = String(xWins);
       oScoreEl.textContent = String(oWins);
+    }
+
+    function playTone(frequency, duration, options = {}) {
+      const { type = "sine", volume = 0.08, delay = 0 } = options;
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playMoveSound(player) {
+      if (player === "X") {
+        playTone(620, 0.11, { type: "square", volume: 0.06 });
+      } else {
+        playTone(420, 0.11, { type: "triangle", volume: 0.06 });
+      }
+    }
+
+    function playWinSound() {
+      playTone(523.25, 0.12, { type: "square", volume: 0.08, delay: 0 });
+      playTone(659.25, 0.12, { type: "square", volume: 0.08, delay: 0.1 });
+      playTone(783.99, 0.2, { type: "square", volume: 0.08, delay: 0.2 });
+    }
+
+    function playDrawSound() {
+      playTone(320, 0.16, { type: "sawtooth", volume: 0.05, delay: 0 });
+      playTone(285, 0.2, { type: "sawtooth", volume: 0.05, delay: 0.14 });
+    }
+
+    function playResetSound() {
+      playTone(360, 0.08, { type: "triangle", volume: 0.05, delay: 0 });
+      playTone(520, 0.09, { type: "triangle", volume: 0.05, delay: 0.08 });
     }
 
     function render() {
@@ -278,12 +326,14 @@
       const i = Number(btn.dataset.index);
       if (gameOver || board[i] !== null) return;
 
-      board[i] = current;
+      const player = current;
+      board[i] = player;
       current = current === "X" ? "O" : "X";
 
       const result = checkWinner();
       if (result) {
         gameOver = true;
+        playWinSound();
         if (result.winner === "X") {
           xWins += 1;
         } else {
@@ -292,6 +342,9 @@
         renderScores();
       } else if (isDraw()) {
         gameOver = true;
+        playDrawSound();
+      } else {
+        playMoveSound(player);
       }
 
       render();
@@ -299,6 +352,7 @@
     }
 
     function reset() {
+      playResetSound();
       board = Array(9).fill(null);
       current = "X";
       gameOver = false;
