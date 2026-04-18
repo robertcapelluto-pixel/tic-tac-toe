@@ -51,6 +51,31 @@
       color: var(--muted);
     }
 
+    .scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      margin: 0 0 1rem;
+    }
+
+    .score {
+      min-width: 6.5rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      background: var(--surface);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .score.x {
+      color: var(--x);
+    }
+
+    .score.o {
+      color: var(--o);
+    }
+
     #status {
       margin: 0 0 1.25rem;
       min-height: 1.5rem;
@@ -144,6 +169,10 @@
   <main>
     <h1>Tic Tac Toe</h1>
     <p class="subtitle">Three in a row wins</p>
+    <section class="scoreboard" aria-label="Game score">
+      <p class="score x">X Wins: <span id="x-score">0</span></p>
+      <p class="score o">O Wins: <span id="o-score">0</span></p>
+    </section>
     <p id="status" role="status" aria-live="polite">Player X's turn</p>
 
     <section id="board" aria-label="Tic Tac Toe Board">
@@ -176,10 +205,14 @@
     const statusEl = document.getElementById("status");
     const cells = Array.from(document.querySelectorAll(".cell"));
     const resetBtn = document.getElementById("reset");
+    const xScoreEl = document.getElementById("x-score");
+    const oScoreEl = document.getElementById("o-score");
 
     let board = Array(9).fill(null);
     let current = "X";
     let gameOver = false;
+    let xWins = 0;
+    let oWins = 0;
 
     function cellLabel(index, value) {
       const n = index + 1;
@@ -199,6 +232,11 @@
 
     function isDraw() {
       return board.every((c) => c !== null);
+    }
+
+    function renderScores() {
+      xScoreEl.textContent = String(xWins);
+      oScoreEl.textContent = String(oWins);
     }
 
     function render() {
@@ -243,7 +281,16 @@
       board[i] = current;
       current = current === "X" ? "O" : "X";
 
-      if (checkWinner() || isDraw()) {
+      const result = checkWinner();
+      if (result) {
+        gameOver = true;
+        if (result.winner === "X") {
+          xWins += 1;
+        } else {
+          oWins += 1;
+        }
+        renderScores();
+      } else if (isDraw()) {
         gameOver = true;
       }
 
@@ -263,6 +310,7 @@
     cells.forEach((btn) => btn.addEventListener("click", handleCellClick));
     resetBtn.addEventListener("click", reset);
 
+    renderScores();
     render();
     setStatus();
   </script>
