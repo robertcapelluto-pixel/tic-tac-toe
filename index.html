@@ -88,6 +88,29 @@
       color: var(--muted);
     }
 
+    .timer-wrap {
+      margin: 0 0 1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .timer-wrap.inactive {
+      opacity: 0.45;
+    }
+
+    #turn-timer {
+      display: inline-block;
+      min-width: 2ch;
+      margin-left: 0.25rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    #turn-timer.urgent {
+      color: #f87171;
+    }
+
     #board {
       display: grid;
       grid-template-columns: repeat(3, 5.5rem);
@@ -174,6 +197,9 @@
       <p class="score o">O Wins: <span id="o-score">0</span></p>
     </section>
     <p id="status" role="status" aria-live="polite">Player X's turn</p>
+    <p class="timer-wrap" id="timer-wrap" aria-live="polite">
+      Turn time: <span id="turn-timer">30</span>s
+    </p>
 
     <section id="board" aria-label="Tic Tac Toe Board">
       <button type="button" class="cell" data-index="0" aria-label="Cell 1, empty"></button>
@@ -207,12 +233,18 @@
     const resetBtn = document.getElementById("reset");
     const xScoreEl = document.getElementById("x-score");
     const oScoreEl = document.getElementById("o-score");
+    const turnTimerEl = document.getElementById("turn-timer");
+    const timerWrapEl = document.getElementById("timer-wrap");
+
+    const TURN_SECONDS = 30;
 
     let board = Array(9).fill(null);
     let current = "X";
     let gameOver = false;
     let xWins = 0;
     let oWins = 0;
+    let turnTimerId = null;
+    let secondsLeft = TURN_SECONDS;
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
     function cellLabel(index, value) {
@@ -287,6 +319,48 @@
       playTone(520, 0.09, { type: "triangle", volume: 0.05, delay: 0.08 });
     }
 
+    function playTimeoutSound() {
+      playTone(200, 0.12, { type: "square", volume: 0.06, delay: 0 });
+      playTone(160, 0.18, { type: "square", volume: 0.05, delay: 0.1 });
+    }
+
+    function stopTurnTimer() {
+      if (turnTimerId !== null) {
+        clearInterval(turnTimerId);
+        turnTimerId = null;
+      }
+    }
+
+    function updateTimerDisplay() {
+      turnTimerEl.textContent = String(secondsLeft);
+      turnTimerEl.classList.toggle("urgent", secondsLeft <= 10);
+    }
+
+    function startTurnTimer() {
+      stopTurnTimer();
+      if (gameOver) return;
+      secondsLeft = TURN_SECONDS;
+      updateTimerDisplay();
+      timerWrapEl.classList.remove("inactive");
+      turnTimerId = setInterval(() => {
+        secondsLeft -= 1;
+        updateTimerDisplay();
+        if (secondsLeft <= 0) {
+          stopTurnTimer();
+          onTurnTimeout();
+        }
+      }, 1000);
+    }
+
+    function onTurnTimeout() {
+      if (gameOver) return;
+      playTimeoutSound();
+      current = current === "X" ? "O" : "X";
+      render();
+      setStatus();
+      startTurnTimer();
+    }
+
     function render() {
       cells.forEach((btn, i) => {
         const v = board[i];
@@ -305,6 +379,8 @@
     function setStatus() {
       statusEl.classList.remove("draw");
       if (gameOver) {
+        stopTurnTimer();
+        timerWrapEl.classList.add("inactive");
         const result = checkWinner();
         if (result) {
           statusEl.textContent = `Player ${result.winner} wins!`;
@@ -349,15 +425,20 @@
 
       render();
       setStatus();
+      if (!gameOver) {
+        startTurnTimer();
+      }
     }
 
     function reset() {
       playResetSound();
+      stopTurnTimer();
       board = Array(9).fill(null);
       current = "X";
       gameOver = false;
       render();
       setStatus();
+      startTurnTimer();
       resetBtn.focus();
     }
 
@@ -367,6 +448,7 @@
     renderScores();
     render();
     setStatus();
+    startTurnTimer();
   </script>
 </body>
 </html>
